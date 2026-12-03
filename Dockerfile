@@ -9,10 +9,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Dependencies first for layer caching.
-COPY pyproject.toml README.md ./
+# Dependencies first, in their own layer: a code change does not reinstall them.
+# An empty package stands in for src/ so that pip can resolve the project's dependencies.
+COPY pyproject.toml README.md constraints.txt ./
+RUN mkdir -p src/gbfs_lakehouse && touch src/gbfs_lakehouse/__init__.py \
+    && pip install --upgrade pip && pip install -c constraints.txt . \
+    && rm -rf src build
+
 COPY src ./src
-RUN pip install --upgrade pip && pip install .
+RUN pip install --no-deps --force-reinstall .
 
 COPY dbt ./dbt
 COPY config ./config

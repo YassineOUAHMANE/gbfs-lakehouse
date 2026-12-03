@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -c constraints.txt -e ".[dev]"
       - run: ruff check . && ruff format --check .
       - run: mypy
 
@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -c constraints.txt -e ".[dev]"
       - name: Build dbt manifest
         run: cd dbt && dbt parse --profiles-dir .
       - name: Unit + end-to-end tests (Dagster + dbt on synthetic data)
