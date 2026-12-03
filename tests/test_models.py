@@ -8,6 +8,7 @@ from gbfs_lakehouse.gbfs.models import (
     StationInformation,
     StationStatus,
     SystemInformation,
+    feed_last_updated,
     parse_station_feed,
     parse_timestamp,
 )
@@ -113,3 +114,22 @@ def test_parse_timestamp(raw: object, expected: datetime) -> None:
 def test_parse_timestamp_rejects_garbage(raw: object) -> None:
     with pytest.raises(ValueError):
         parse_timestamp(raw)
+
+
+def test_feed_timestamp_falls_back_to_velib_key() -> None:
+    assert feed_last_updated({"last_updated": 0}, "f") == datetime(1970, 1, 1, tzinfo=UTC)
+    assert feed_last_updated({"lastUpdatedOther": 0}, "f") == datetime(1970, 1, 1, tzinfo=UTC)
+    with pytest.raises(ValueError, match="station_status feed has no timestamp"):
+        feed_last_updated({"ttl": 60}, "station_status")
+
+
+def test_placeholder_stations_are_skipped_not_rejected() -> None:
+    # Naolib (Nantes) publishes unused slots like this one alongside real stations.
+    placeholder = {"station_id": "2", "name": "", "lat": 47.2, "lon": -1.5, "capacity": 0}
+    unnamed_but_real = {"station_id": "3", "name": "", "lat": 47.2, "lon": -1.5, "capacity": 12}
+    real = {"station_id": "4", "name": "Commerce", "lat": 47.2, "lon": -1.5, "capacity": 20}
+    payload = {"last_updated": 0, "data": {"stations": [placeholder, unnamed_but_real, real]}}
+    feed = parse_station_feed(payload, StationInformation, "station_information")
+    assert feed.skipped == 1
+    assert [r.station_id for r in feed.records] == ["4"]
+    assert [r.station_id for r in feed.rejected] == ["3"]  # docks but no name: still bad data

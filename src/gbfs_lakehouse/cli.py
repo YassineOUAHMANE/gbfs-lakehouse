@@ -20,7 +20,8 @@ def _print_report(report: IngestReport) -> None:
     for s in report.systems:
         status = "ok " if s.ok else "ERR"
         print(
-            f"[{status}] {s.system_id:<20} stations={s.stations:<5} rejected={s.rejected}"
+            f"[{status}] {s.system_id:<20} stations={s.stations:<5} "
+            f"rejected={s.rejected:<4} skipped={s.skipped}"
             + (f"  error={s.error}" if s.error else "")
         )
 

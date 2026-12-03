@@ -25,6 +25,7 @@ class SystemReport:
     stations: int = 0
     status_rows: int = 0
     rejected: int = 0
+    skipped: int = 0
     feed_last_updated: datetime | None = None
     error: str | None = None
 
@@ -91,6 +92,7 @@ def ingest_systems(
                 stations=len(snap.information.records),
                 status_rows=len(snap.status.records),
                 rejected=len(snap.information.rejected) + len(snap.status.rejected),
+                skipped=snap.information.skipped + snap.status.skipped,
                 feed_last_updated=snap.status.last_updated,
             )
         )

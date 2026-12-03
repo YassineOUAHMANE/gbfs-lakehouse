@@ -92,6 +92,8 @@ class GbfsClient:
     def snapshot(self, discovery_url: str) -> Snapshot:
         urls = self.discover(discovery_url)
         sys_payload = self.get_json(urls["system_information"])
+        if not isinstance(sys_payload.get("data"), dict):
+            raise GbfsError(f"{urls['system_information']} has no 'data' object")
         system = SystemInformation.model_validate(sys_payload["data"])
         return Snapshot(
             system=system,

@@ -8,6 +8,7 @@ row instead of failing the whole snapshot.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -30,6 +31,18 @@ def parse_timestamp(value: Any) -> datetime:
     raise ValueError(f"unsupported timestamp: {value!r}")
 
 
+# Vélib' (Smovengo) publishes ``lastUpdatedOther`` instead of the spec's ``last_updated``.
+LAST_UPDATED_KEYS = ("last_updated", "lastUpdatedOther")
+
+
+def feed_last_updated(payload: dict[str, Any], feed: str) -> datetime:
+    """The feed-level timestamp, wherever the operator put it."""
+    for key in LAST_UPDATED_KEYS:
+        if payload.get(key) is not None:
+            return parse_timestamp(payload[key])
+    raise ValueError(f"{feed} feed has no timestamp (looked for {', '.join(LAST_UPDATED_KEYS)})")
+
+
 def pick_localized(value: Any, preferred: tuple[str, ...] = ("fr", "en")) -> Any:
     """v3 localizes strings as [{"text": ..., "language": ...}]; older versions use plain str."""
     if isinstance(value, list) and value and isinstance(value[0], dict):
@@ -49,6 +62,11 @@ class _Record(BaseModel):
     def _id_as_str(cls, v: Any) -> Any:
         return str(v) if isinstance(v, int) else v
 
+    @classmethod
+    def is_placeholder(cls, raw: Any) -> bool:
+        """A row the operator publishes but that is not a real record (skipped, not rejected)."""
+        return False
+
 
 class StationInformation(_Record):
     station_id: str = Field(min_length=1)
@@ -56,6 +74,15 @@ class StationInformation(_Record):
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
     capacity: int | None = Field(default=None, ge=0)
+
+    @classmethod
+    def is_placeholder(cls, raw: Any) -> bool:
+        # Naolib (Nantes) lists unused station slots with no name and no docks. They are not
+        # bad data, so they are skipped instead of quarantined and do not count as rejects.
+        if not isinstance(raw, dict):
+            return False
+        name = pick_localized(raw.get("name"))
+        return not (isinstance(name, str) and name.strip()) and not raw.get("capacity")
 
     @model_validator(mode="before")
     @classmethod
@@ -135,6 +162,7 @@ class ParsedFeed[T: BaseModel](BaseModel):
     last_updated: datetime
     records: list[T]
     rejected: list[Rejected]
+    skipped: int = 0
 
     @property
     def reject_rate(self) -> float:
@@ -146,12 +174,14 @@ def parse_station_feed[T: _Record](
     payload: dict[str, Any], model: type[T], feed: str
 ) -> ParsedFeed[T]:
     """Validate every station independently so one bad row never drops a snapshot."""
-    import json
-
-    last_updated = parse_timestamp(payload["last_updated"])
+    last_updated = feed_last_updated(payload, feed)
     records: list[T] = []
     rejected: list[Rejected] = []
+    skipped = 0
     for raw in payload.get("data", {}).get("stations", []):
+        if model.is_placeholder(raw):
+            skipped += 1
+            continue
         try:
             records.append(model.model_validate(raw))
         except ValidationError as exc:
@@ -163,4 +193,6 @@ def parse_station_feed[T: _Record](
                     raw=json.dumps(raw, default=str)[:2000],
                 )
             )
-    return ParsedFeed[T](last_updated=last_updated, records=records, rejected=rejected)
+    return ParsedFeed[T](
+        last_updated=last_updated, records=records, rejected=rejected, skipped=skipped
+    )

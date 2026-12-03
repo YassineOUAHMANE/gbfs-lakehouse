@@ -80,7 +80,11 @@ def gbfs_bronze(
         },
     )
     yield MaterializeResult(
-        asset_key=BRONZE["station_information"], metadata={"rows": report.station_rows}
+        asset_key=BRONZE["station_information"],
+        metadata={
+            "rows": report.station_rows,
+            "skipped_placeholders": sum(s.skipped for s in report.systems),
+        },
     )
     yield MaterializeResult(
         asset_key=BRONZE["system_information"],
