@@ -1,0 +1,12 @@
+{
+  "lastUpdatedOther": 1764786000,
+  "ttl": 3600,
+  "last_updated": 1764786000,
+  "data": {
+    "system_id": "Paris",
+    "language": "fr",
+    "name": "Vélib' Métropole",
+    "timezone": "Europe/Paris",
+    "operator": "Smovengo"
+  }
+}

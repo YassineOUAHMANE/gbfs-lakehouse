@@ -1,0 +1,16 @@
+{
+  "last_updated": 1764786000,
+  "ttl": 3600,
+  "data": {
+    "stations": [
+      {"station_id": 213688169, "stationCode": "16107", "name": "Benjamin Godard - Victor Hugo",
+       "lat": 48.865983, "lon": 2.275725, "capacity": 35, "rental_methods": ["CREDITCARD"]},
+      {"station_id": 36255, "stationCode": "9020", "name": "Toudouze - Clauzel",
+       "lat": 48.87929591733507, "lon": 2.3373600840568547, "capacity": 21},
+      {"station_id": 37815204, "stationCode": "12109", "name": "Mairie du 12ème",
+       "lat": 48.840855, "lon": 2.387555, "capacity": 30},
+      {"station_id": 99999, "stationCode": "0000", "name": "Broken coordinates",
+       "lat": 148.8, "lon": 2.3, "capacity": 10}
+    ]
+  }
+}
