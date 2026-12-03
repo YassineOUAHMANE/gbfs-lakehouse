@@ -90,9 +90,12 @@ daemon in Docker with all schedules on. Add any of the ~1,000 public GBFS system
   polling an unchanged feed overwrites the same file instead of duplicating rows. Writes go
   to a temp file and are then renamed atomically, so readers never see a partial file.
 - **Row-level data contracts.** Pydantic models normalise GBFS v1/v2/v3 quirks (integer ids,
-  `0/1` booleans, localized names, RFC 3339 vs POSIX timestamps). Invalid rows go to
-  `quarantine/` with the error message and raw payload, so one bad row never drops a snapshot.
-  A Dagster asset check fails the run if more than 2% of rows are rejected.
+  `0/1` booleans, localized names, RFC 3339 vs POSIX timestamps) and operator-specific ones:
+  Vélib' publishes `lastUpdatedOther` instead of `last_updated`, and Naolib lists unused
+  station slots with no name and no docks, which are skipped rather than counted as errors.
+  Invalid rows go to `quarantine/` with the error message and raw payload, so one bad row
+  never drops a snapshot. A Dagster asset check fails the run if more than 2% of rows are
+  rejected.
 - **Failure isolation.** One operator being down never blocks the others. A warn-level asset
   check reports the failure, and the run only fails if every operator is down.
 - **Incremental fact table.** `fct_station_status` processes only newly ingested rows
@@ -103,8 +106,9 @@ daemon in Docker with all schedules on. Add any of the ~1,000 public GBFS system
 - **Time zones done right.** Facts store UTC and local time, using the IANA timezone each
   system publishes. "Morning peak" in Paris means 07:00-10:00 Paris time, all year round.
 - **Small-files compaction.** Polling every 5 minutes creates about 290 files per feed per
-  day. A daily asset merges closed partitions into one sorted, zstd-compressed file. It is
-  crash-safe and idempotent.
+  day. A daily asset merges closed partitions into one sorted, zstd-compressed file. The
+  merged file records which inputs it contains, so a run that crashes before deleting them
+  is cleaned up by the next run instead of double-counting rows. Re-running is a no-op.
 
 ## Data quality
 
@@ -118,7 +122,7 @@ ingested, and bronze freshness.
 
 ```bash
 make lint typecheck   # ruff + mypy --strict
-make test             # 36 tests (97% coverage), incl. 5 end-to-end runs of Dagster + dbt
+make test             # 39 tests (98% coverage), incl. 5 end-to-end runs of Dagster + dbt
 ```
 
 The end-to-end tests materialize the real Dagster assets on synthetic data and check:
@@ -127,6 +131,9 @@ The end-to-end tests materialize the real Dagster assets on synthetic data and c
 - that the fact table is incremental and idempotent
 - that resizing or removing a station opens or closes an SCD2 version
 - that the freshness check flags stale data and compaction merges closed days
+
+Dependency versions are pinned in `constraints.txt` (used by `make install`, CI and the Docker
+image); `make lock` re-resolves it after a change to `pyproject.toml`.
 
 CI runs this on Python 3.12 and 3.13 and builds the Docker image.
 
