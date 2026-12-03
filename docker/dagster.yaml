@@ -1,0 +1,10 @@
+# Dagster instance config. SQLite storage on a shared volume is fine for a single host;
+# swap for `dagster_postgres` storage in a multi-host deployment.
+run_coordinator:
+  module: dagster.core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    max_concurrent_runs: 2
+
+telemetry:
+  enabled: false
