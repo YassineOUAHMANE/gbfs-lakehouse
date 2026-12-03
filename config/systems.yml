@@ -1,0 +1,10 @@
+# Bike-share systems to ingest. Any GBFS v1/v2/v3 system works: point `discovery_url`
+# at its gbfs.json. Catalog of ~1,000 systems: https://github.com/MobilityData/gbfs/blob/master/systems.csv
+systems:
+  - id: velib
+    name: "Vélib' Métropole (Paris)"
+    discovery_url: https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/gbfs.json
+
+  - id: naolib-nantes
+    name: "Naolib vélos (Nantes)"
+    discovery_url: https://api.cyclocity.fr/contracts/nantes/gbfs/gbfs.json
