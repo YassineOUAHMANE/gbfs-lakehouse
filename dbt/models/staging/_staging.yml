@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: stg_gbfs__station_status
+    description: Typed, renamed station availability snapshots (one row per station per poll).
+    columns:
+      - name: system_id
+        data_tests: [not_null]
+      - name: station_id
+        data_tests: [not_null]
+      - name: bikes_available
+        data_tests:
+          - not_null
+          - between:
+              arguments: { min_value: 0 }
+      - name: docks_available
+        data_tests:
+          - between:
+              arguments: { min_value: 0 }
+      - name: snapshot_at
+        data_tests: [not_null]
+
+  - name: stg_gbfs__station_information
+    description: Typed station metadata as published at each poll.
+    columns:
+      - name: station_id
+        data_tests: [not_null]
+      - name: lat
+        data_tests:
+          - between:
+              arguments: { min_value: -90, max_value: 90 }
+      - name: lon
+        data_tests:
+          - between:
+              arguments: { min_value: -180, max_value: 180 }
+
+  - name: stg_gbfs__system_information
+    description: Latest metadata per system, incl. the IANA timezone used for local-time analytics.
+    columns:
+      - name: system_id
+        data_tests: [unique, not_null]
+      - name: timezone
+        data_tests: [not_null]

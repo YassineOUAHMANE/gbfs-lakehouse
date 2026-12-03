@@ -1,0 +1,36 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      Raw GBFS snapshots landed as Hive-partitioned Parquet by the ingestion assets.
+      One file per (feed, system, feed last_updated), so re-polling is idempotent.
+    loaded_at_field: ingested_at
+    freshness:
+      warn_after: { count: 30, period: minute }
+      error_after: { count: 3, period: hour }
+    tables:
+      - name: system_information
+        config:
+          external_location: >-
+            read_parquet('{{ env_var("LAKE_DIR", "../data/lake") }}/bronze/system_information/*/*/*.parquet',
+            hive_partitioning = true, union_by_name = true)
+        meta:
+          dagster:
+            asset_key: ["bronze_system_information"]
+      - name: station_information
+        config:
+          external_location: >-
+            read_parquet('{{ env_var("LAKE_DIR", "../data/lake") }}/bronze/station_information/*/*/*.parquet',
+            hive_partitioning = true, union_by_name = true)
+        meta:
+          dagster:
+            asset_key: ["bronze_station_information"]
+      - name: station_status
+        config:
+          external_location: >-
+            read_parquet('{{ env_var("LAKE_DIR", "../data/lake") }}/bronze/station_status/*/*/*.parquet',
+            hive_partitioning = true, union_by_name = true)
+        meta:
+          dagster:
+            asset_key: ["bronze_station_status"]

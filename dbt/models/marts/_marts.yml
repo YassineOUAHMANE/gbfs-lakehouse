@@ -1,0 +1,71 @@
+version: 2
+
+models:
+  - name: dim_system
+    description: One row per bike-share system with its IANA timezone.
+    columns:
+      - name: system_id
+        data_tests: [unique, not_null]
+
+  - name: dim_station
+    description: Current (or last known) version of each station, built from the SCD2 snapshot.
+    columns:
+      - name: station_key
+        description: md5(system_id | station_id), stable across renames and moves.
+        data_tests: [unique, not_null]
+      - name: capacity
+        data_tests:
+          - between:
+              arguments: { min_value: 0, max_value: 200 }
+
+  - name: fct_station_status
+    description: >
+      Incremental fact table. Grain: one row per station per distinct feed snapshot.
+      Times are stored in UTC (snapshot_at) and in the system's local time (snapshot_local_at).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            columns: [system_id, station_id, snapshot_at]
+    columns:
+      - name: station_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_key
+              config:
+                severity: warn  # operators sometimes publish status before station info
+      - name: bikes_available
+        data_tests:
+          - not_null
+          - between:
+              arguments: { min_value: 0 }
+
+  - name: fct_station_availability_hourly
+    description: Hourly availability profile per station, in local time.
+    columns:
+      - name: pct_time_empty
+        data_tests:
+          - between:
+              arguments: { min_value: 0, max_value: 1 }
+      - name: pct_time_full
+        data_tests:
+          - between:
+              arguments: { min_value: 0, max_value: 1 }
+
+  - name: mart_rebalancing_hotspots
+    description: >
+      Ranks active stations by how often they are empty or full during each period, and
+      labels what they need (bikes or free docks). Feeds the rebalancing dashboard.
+    columns:
+      - name: rebalancing_need
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [needs_bikes, needs_docks, balanced]
+      - name: day_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [weekday, weekend]

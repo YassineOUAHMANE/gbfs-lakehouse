@@ -1,0 +1,11 @@
+snapshots:
+  - name: snap_station_information
+    description: >
+      Slowly changing dimension (type 2) of station metadata. A new version is opened when a
+      station is renamed, moved or resized; versions are closed when it disappears from the feed.
+    relation: ref('int_station_information__latest')
+    config:
+      unique_key: [system_id, station_id]
+      strategy: check
+      check_cols: [station_name, lat, lon, capacity]
+      hard_deletes: invalidate

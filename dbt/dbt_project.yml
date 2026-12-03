@@ -1,0 +1,36 @@
+name: gbfs_lakehouse
+version: "1.0.0"
+config-version: 2
+profile: gbfs_lakehouse
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+vars:
+  # A station is effectively "empty"/"full" when it has <= this many bikes/docks left
+  # (one last bike is often broken; one last dock is often blocked).
+  empty_threshold: 1
+  full_threshold: 1
+  # Share of peak-hour snapshots a station must be empty/full to need rebalancing.
+  rebalancing_trigger: 0.30
+
+models:
+  gbfs_lakehouse:
+    +on_schema_change: append_new_columns
+    staging:
+      +schema: silver
+      +materialized: view
+    intermediate:
+      +schema: silver
+      +materialized: view
+    marts:
+      +schema: gold
+      +materialized: table
+
+snapshots:
+  gbfs_lakehouse:
+    +target_schema: silver
