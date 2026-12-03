@@ -6,12 +6,13 @@ from pathlib import Path
 
 import httpx
 import pyarrow.parquet as pq
+import pytest
 
 from gbfs_lakehouse.config import SystemConfig
 from gbfs_lakehouse.gbfs.client import GbfsClient
 from gbfs_lakehouse.gbfs.models import StationStatus
 from gbfs_lakehouse.ingest import ingest_systems
-from gbfs_lakehouse.lake.compaction import COMPACTED_NAME, compact_bronze
+from gbfs_lakehouse.lake.compaction import COMPACTED_NAME, compact_bronze, compact_partition
 from gbfs_lakehouse.lake.writer import LakeWriter
 
 T0 = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
@@ -75,6 +76,38 @@ def test_compaction_merges_closed_days_only(tmp_path: Path) -> None:
     assert len(list(open_day.glob("*.parquet"))) == 2  # today's partition untouched
 
     assert compact_bronze(tmp_path, before=date(2026, 12, 2)) == []  # idempotent
+
+
+def test_compaction_recovers_from_a_crash_without_duplicating_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer = LakeWriter(tmp_path)
+    for i in range(3):
+        t = T0 + timedelta(minutes=5 * i)
+        writer.write_records("station_status", "velib", [status("1"), status("2")], t, t)
+    partition = tmp_path / "bronze/station_status/system=velib/dt=2026-12-01"
+    inputs = sorted(partition.glob("*.parquet"))
+
+    # Crash after the merged file is renamed into place but before the inputs are deleted.
+    def crash(self: Path) -> None:
+        raise OSError("killed")
+
+    monkeypatch.setattr(Path, "unlink", crash)
+    with pytest.raises(OSError, match="killed"):
+        compact_partition(partition)
+    monkeypatch.undo()
+    assert len(list(partition.glob("*.parquet"))) == 4  # merged file + 3 leftovers
+
+    # A late file for the same day arrives before the next run.
+    late = T0 + timedelta(hours=1)
+    writer.write_records("station_status", "velib", [status("1")], late, late)
+
+    result = compact_partition(partition)
+    assert result is not None
+    assert [p.name for p in partition.glob("*.parquet")] == [COMPACTED_NAME]
+    merged = pq.read_table(partition / COMPACTED_NAME, partitioning=None)
+    assert merged.num_rows == 3 * 2 + 1  # every row exactly once
+    assert not any(p.exists() for p in inputs)
 
 
 def test_one_failing_operator_does_not_block_the_others(
