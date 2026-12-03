@@ -22,10 +22,10 @@ test: dbt-parse ## Full test suite incl. end-to-end pipeline run
 test-fast: ## Unit tests only
 	SKIP_E2E=1 $(PY) -m pytest
 
-demo: ## Offline demo: 7 days of synthetic history -> dbt build -> chart
+demo: ## Offline demo: 7 days of synthetic history -> dbt build -> data/hourly_profile.png
 	gbfs-lakehouse backfill-synthetic --days 7 --every-minutes 15
 	cd dbt && dbt build --profiles-dir .
-	$(PY) scripts/plot_profile.py docs/hourly_profile.png
+	$(PY) scripts/plot_profile.py data/hourly_profile.png
 
 ingest: ## Poll the live operators in config/systems.yml once
 	gbfs-lakehouse ingest
