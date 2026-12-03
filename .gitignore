@@ -29,3 +29,5 @@ dbt/.user.yml
 .vscode/
 .idea/
 .DS_Store
+build/
+dist/
